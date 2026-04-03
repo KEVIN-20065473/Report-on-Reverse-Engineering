@@ -1,0 +1,190 @@
+Report on Reverse Engineering Analysis
+
+Objective
+
+The objective of this analysis was to understand the internal behavior of the login binary, identify authentication logic, and observe runtime and static characteristics using standard reverse engineering tools.
+
+Static Analysis
+Creation and Compilation of login.c
+
+The C program has been created, and thus can be compiled.
+
+File Identification
+
+Command:
+
+file login
+
+Observation:
+The binary is an ELF executable
+Dynamically linked
+Not stripped (symbols present)
+
+Interpretation:
+The presence of symbols and dynamic linking indicates the binary is easy to analyze and suitable for debugging and reverse engineering.
+
+Symbol Inspection
+
+Command:
+
+nm login
+
+Observation:
+Functions such as main, printf, strcmp, and scanf are visible.
+
+Interpretation:
+
+The binary is not stripped
+Standard libc functions are used
+No custom obfuscation of symbols
+
+The compiled C program login.c produces the output as login (an executable file).
+
+String Extraction
+
+Command:
+
+strings login
+
+Observation:
+
+admin
+letmein
+Welcome Admin
+Access Denied
+
+Interpretation:
+
+Credentials are stored in plaintext inside binary
+No encryption or hashing mechanisms are used
+Disassembly Analysis
+
+Command:
+
+objdump -d login
+
+Observation:
+Key instructions include:
+
+call strcmp
+test eax, eax
+jne (conditional jump to failure block)
+
+Interpretation:
+Authentication logic is implemented as:
+
+Compare username with "admin"
+Compare password with "letmein"
+If both comparisons return 0 → success
+Dynamic Analysis
+Library Call Tracing
+
+Command:
+
+ltrace ./login
+
+Observation:
+
+scanf() captures user input
+strcmp("admin", "admin") = 0
+strcmp("letmein", "letmein") = 0
+
+Interpretation:
+
+Real-time function arguments confirmed credentials
+Authentication logic is directly exposed at runtime
+No input transformation or hashing observed
+System Call Tracing
+
+Command:
+
+strace ./login
+
+Observation:
+System calls include:
+
+read
+write
+brk
+mmap
+
+Interpretation:
+
+Standard libc initialization observed
+No suspicious behavior detected
+Library Dependency Analysis
+
+Command:
+
+ldd login
+
+Observation:
+
+The binary is dynamically linked
+Depends on standard system libraries such as libc.so.6
+No unusual or custom shared libraries detected
+
+Interpretation:
+The binary relies on standard system libraries, confirming that functions like printf, scanf, and strcmp are resolved at runtime through libc.
+
+Memory Inspection
+Hex Dump Analysis
+
+Command:
+
+hexdump -C login | less
+
+Observation:
+
+Binary sections and ELF structures visible
+No encrypted or packed segments detected
+
+Interpretation:
+
+File is unprotected and fully readable at binary level
+No packing or obfuscation techniques used
+Execution Flow Analysis (GDB)
+Observations:
+Program pauses at main
+Registers and memory inspected during execution
+Stack contains user input buffers
+Key Findings:
+Username stored in local buffer
+Password stored in separate buffer
+Both compared using strcmp
+Security Assessment
+Vulnerabilities Identified
+Hardcoded Credentials
+No Input Protection
+No Obfuscation or Packing
+No Anti-Debugging
+Tools Summary
+Tool	Purpose
+file	Identify binary type
+strings	Extract readable data
+nm	View symbols
+objdump	Disassemble binary
+ltrace	Trace library calls
+strace	Trace system calls
+hexdump	Inspect raw binary
+gdb	Runtime debugging
+ldd	Dependency mapping
+Detailed Vulnerabilities
+Credentials stored in plaintext inside binary
+Easily extracted using strings
+Direct scanf("%s") usage without robust validation
+Potential buffer overflow risk in larger scenarios
+Binary is fully transparent
+Easily reversible using standard tools
+ltrace, strace, and gdb work without restriction
+Conclusion
+
+The login binary is a simple authentication program with no security protections. Through combined static and dynamic analysis, the credentials were easily discovered.
+
+This binary is ideal for educational purposes in:
+
+Basic reverse engineering
+Understanding ELF structure
+Learning runtime analysis tools
+
+However, it is not secure and should not be used in production environments.
